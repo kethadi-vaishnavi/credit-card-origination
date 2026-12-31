@@ -17,5 +17,3 @@ services:
 
 volumes:
   credit-card-data:
-  
-abcc
