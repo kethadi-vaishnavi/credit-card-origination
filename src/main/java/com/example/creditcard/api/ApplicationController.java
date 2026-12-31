@@ -1,8 +1,8 @@
 package com.example.creditcard.api;
 
 import com.example.creditcard.api.dto.*;
-import com.example.creditcard.service.CardActivationService;
 import com.example.creditcard.service.CreditApplicationService;
+import com.example.creditcard.service.PinChangeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -12,26 +12,25 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@CrossOrigin(origins = "${app.cors.allowed-origin:http://localhost:5173}")
 @RequestMapping("/api")
 public class ApplicationController {
     private final CreditApplicationService applicationService;
-    private final CardActivationService activationService;
-    public ApplicationController(CreditApplicationService applicationService, CardActivationService activationService) {
-        this.applicationService = applicationService; this.activationService = activationService;
+    private final PinChangeService pinChangeService;
+    public ApplicationController(CreditApplicationService applicationService, PinChangeService pinChangeService) {
+        this.applicationService = applicationService; this.pinChangeService = pinChangeService;
     }
-
     @PostMapping("/applications")
-    @Operation(summary = "Submit and automatically evaluate a credit card application")
-    @ApiResponses({@ApiResponse(responseCode = "201", description = "Application processed"), @ApiResponse(responseCode = "400", description = "Request validation failed"), @ApiResponse(responseCode = "409", description = "Applicant already has an approved application")})
+    @Operation(summary = "Apply for a credit card and calculate a credit score")
+    @ApiResponses({@ApiResponse(responseCode = "201", description = "Application processed"), @ApiResponse(responseCode = "400", description = "Validation failed")})
     public ResponseEntity<ApplicationResponse> submit(@Valid @RequestBody ApplicationRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(applicationService.submit(request));
     }
-
-    @PostMapping("/cards/{cardId}/activate")
-    @Operation(summary = "Activate a virtual card with a four digit PIN")
-    @ApiResponses({@ApiResponse(responseCode = "200", description = "Card activated"), @ApiResponse(responseCode = "400", description = "PIN validation failed"), @ApiResponse(responseCode = "404", description = "Card not found"), @ApiResponse(responseCode = "409", description = "Card already active")})
-    public MessageResponse activate(@PathVariable Long cardId, @Valid @RequestBody ActivateCardRequest request) {
-        activationService.activate(cardId, request.pin());
-        return new MessageResponse("Card activated successfully");
+    @PostMapping("/cards/pin/change")
+    @Operation(summary = "Complete first time setup by changing the initial card PIN")
+    @ApiResponses({@ApiResponse(responseCode = "200", description = "PIN changed and audited"), @ApiResponse(responseCode = "400", description = "Validation failed"), @ApiResponse(responseCode = "401", description = "Initial PIN or identity document did not match"), @ApiResponse(responseCode = "404", description = "Card not found"), @ApiResponse(responseCode = "409", description = "PIN setup already completed")})
+    public MessageResponse changePin(@Valid @RequestBody ChangePinRequest request) {
+        pinChangeService.change(request);
+        return new MessageResponse("PIN changed successfully");
     }
 }

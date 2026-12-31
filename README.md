@@ -1,38 +1,89 @@
-# Automated Credit Card Origination API
+# Credit Card Application System
 
-Spring Boot 3 / Java 17 REST API using PostgreSQL, Spring Data JPA, Jakarta Bean Validation, BCrypt, and springdoc OpenAPI.
+Full stack demo for the sanitized hackathon brief: React + Vite, Java 17, Spring Boot, Spring Data JPA/Hibernate, PostgreSQL, Bean Validation, BCrypt, and OpenAPI.
 
-## Run
+## Included flows
 
-Create a PostgreSQL database named `credit_origination` (or configure `DB_URL`) and set `DB_USERNAME` / `DB_PASSWORD` as needed, then run:
+1. Submit a customer application with personal, employment, salary, existing-card, and identity information.
+2. Use a supplied existing score when present; otherwise calculate a score with the rules below.
+3. Approve a Platinum, Gold, or Visa card, or request additional documents.
+4. Give the customer one-time card setup credentials and let them change the initial PIN after checking the initial PIN and identity document. Successful changes create an audit row that contains no PIN.
+
+## Decisions for rules the brief leaves open
+
+- If the identity document has a prior application, the latest stored score takes precedence over salary and card count; applicants cannot provide their own score.
+- When calculating a new score, two or more existing cards takes precedence over salary.
+- Exactly $50,000 and $200,000 are in the middle salary band (score 150). More than $200,000 earns 500; below $50,000 earns 50.
+- Scores 500, 300, and 150 map to Platinum ($40,000), Gold ($20,000), and Visa ($10,000). Score 50 or an unlisted existing score requests additional documents and issues no card.
+- Salaries are USD as stated by the brief.
+
+## Run locally
+
+Requirements: Java 17+, Maven, Node.js 18+, npm, and Docker Desktop.
+
+Start PostgreSQL from this folder:
+
+```sh
+docker compose up -d postgres
+```
+
+Start the API in one terminal:
 
 ```sh
 mvn spring-boot:run
 ```
 
-OpenAPI UI: `http://localhost:8080/swagger-ui.html`  
-OpenAPI document: `http://localhost:8080/v3/api-docs`
+Start the React app in another terminal:
 
-Defaults are intended for local development. Use managed secrets and a migration tool such as Flyway for production; Hibernate schema update is enabled for convenient local setup.
+```sh
+cd frontend
+npm install
+npm run dev
+```
 
-## Endpoints
+Open `http://localhost:5173`. The API is at `http://localhost:8080`; OpenAPI UI is at `http://localhost:8080/swagger-ui.html`.
+
+The database URL and credentials can be set with `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD`. Set `FRONTEND_ORIGIN` to change the allowed browser origin. Hibernate schema update is configured for local demo use.
+
+## API
 
 ### `POST /api/applications`
 
 ```json
-{"applicantName":"John Doe","email":"john@example.com","nationalId":"AB123456","annualIncome":90000,"creditScore":750}
+{
+  "name": "Rahul Sharma",
+  "email": "rahul@example.com",
+  "phoneNumber": "+1 555 0100",
+  "employmentType": "SALARIED",
+  "annualSalary": 250000,
+  "documentType": "PASSPORT",
+  "documentNumber": "P123456",
+  "existingCreditCards": 0
+}
 ```
 
-Returns `201 Created` for both approved and rejected applications. Approved applications receive a virtual card. Card credentials are not included in API responses. Duplicate approved applications for a national ID return `409 Conflict`.
+Returns `201 Created`. For an approved application, the response includes a masked card number and one-time `oneTimeCardNumber` and `initialPin` values. The PIN is BCrypt hashed before persistence; the plaintext PIN is never logged or included in audit data. The one-time fields are returned only by the issuance response because the brief expects the new customer to receive setup credentials. The UI displays them once; a production deployment should deliver them over an authenticated, protected channel.
 
-### `POST /api/cards/{cardId}/activate`
+For a score of 50 or an unrecognized existing score, the response status is `ADDITIONAL_DOCUMENTS_REQUIRED`, with no card credentials.
+
+### `POST /api/cards/pin/change`
 
 ```json
-{"pin":"1234"}
+{
+  "cardNumber": "4111111111111111",
+  "initialPin": "0123",
+  "documentNumber": "P123456",
+  "newPin": "9876",
+  "confirmationPin": "9876"
+}
 ```
 
-Returns `200 OK` after the PIN has been BCrypt hashed and stored. Invalid request data returns `400 Bad Request`.
+Returns `200 OK` after matching the card, initial PIN, and identity document, hashing the new PIN, and saving a `PIN_CHANGED` audit entry. Invalid values return `400`; failed initial PIN or identity checks return `401`.
 
 ## Tests
 
-Run unit tests with `mvn test`.
+```sh
+mvn test
+```
+
+Unit tests cover existing-score precedence, card-count priority, salary boundaries, tier/limit allocation, additional-document decisions, and PIN change auditing.

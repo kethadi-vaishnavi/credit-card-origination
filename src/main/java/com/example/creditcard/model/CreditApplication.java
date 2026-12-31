@@ -5,32 +5,31 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 @Entity
-@Table(name = "credit_applications", indexes = @Index(name = "idx_application_national_id", columnList = "national_id"))
+@Table(name = "credit_applications", indexes = @Index(name = "idx_application_document", columnList = "document_number"))
 public class CreditApplication {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-    @Column(nullable = false, length = 120) private String applicantName;
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
+    @Column(nullable = false, length = 120) private String name;
     @Column(nullable = false, length = 254) private String email;
-    @Column(name = "national_id", nullable = false, length = 64) private String nationalId;
-    @Column(nullable = false, precision = 14, scale = 2) private BigDecimal annualIncome;
+    @Column(nullable = false, length = 24) private String phoneNumber;
+    @Column(nullable = false, length = 32) private String employmentType;
+    @Column(nullable = false, precision = 14, scale = 2) private BigDecimal annualSalary;
+    @Column(nullable = false, length = 24) private String documentType;
+    @Column(name = "document_number", nullable = false, length = 64) private String documentNumber;
+    @Column(nullable = false) private int existingCreditCards;
     @Column(nullable = false) private int creditScore;
-    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 16) private ApplicationStatus status;
-    @Column(length = 255) private String rejectionReason;
+    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 32) private ApplicationStatus status;
     @Column(nullable = false, updatable = false) private Instant createdAt;
-
     protected CreditApplication() {}
-    public CreditApplication(String applicantName, String email, String nationalId, BigDecimal annualIncome, int creditScore) {
-        this.applicantName = applicantName; this.email = email; this.nationalId = nationalId;
-        this.annualIncome = annualIncome; this.creditScore = creditScore;
+    public CreditApplication(String name, String email, String phoneNumber, String employmentType, BigDecimal annualSalary,
+                             String documentType, String documentNumber, int existingCreditCards, int creditScore, ApplicationStatus status) {
+        this.name = name; this.email = email; this.phoneNumber = phoneNumber; this.employmentType = employmentType;
+        this.annualSalary = annualSalary; this.documentType = documentType; this.documentNumber = documentNumber;
+        this.existingCreditCards = existingCreditCards; this.creditScore = creditScore; this.status = status;
     }
     @PrePersist void created() { createdAt = Instant.now(); }
     public Long getId() { return id; }
-    public String getApplicantName() { return applicantName; }
-    public String getEmail() { return email; }
-    public String getNationalId() { return nationalId; }
-    public BigDecimal getAnnualIncome() { return annualIncome; }
+    public String getName() { return name; }
+    public String getDocumentNumber() { return documentNumber; }
     public int getCreditScore() { return creditScore; }
     public ApplicationStatus getStatus() { return status; }
-    public String getRejectionReason() { return rejectionReason; }
-    public void decide(ApplicationStatus status, String rejectionReason) { this.status = status; this.rejectionReason = rejectionReason; }
 }

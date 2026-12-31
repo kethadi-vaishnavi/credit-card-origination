@@ -1,2 +1,2 @@
 package com.example.creditcard.model;
-public enum ApplicationStatus { PENDING, APPROVED, REJECTED }
+public enum ApplicationStatus { APPROVED, ADDITIONAL_DOCUMENTS_REQUIRED }
